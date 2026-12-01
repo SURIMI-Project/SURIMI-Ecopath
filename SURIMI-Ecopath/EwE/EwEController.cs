@@ -678,7 +678,7 @@ namespace Ecopath.EwE
                 .Select(mapping => (mapping.Index, Fleet: mapping.ToObject<FleetSegment>(false)))
                 .Where(mapping => mapping.Fleet != null)
                 .Select(mapping => (mapping.Index, Key: FleetKey(mapping.Fleet!)))
-                .Where(mapping => mapping.Key.GearCode.Length > 0 && mapping.Key.CountryCode.Length > 0 && contractFleets.Contains(mapping.Key))
+                .Where(mapping => mapping.Key.GearCode.Length > 0 && contractFleets.Contains(mapping.Key))
                 .Distinct()
                 .ToLookup(mapping => mapping.Index, mapping => mapping.Key);
 
@@ -851,14 +851,26 @@ namespace Ecopath.EwE
                         bool bHasData = false;
 
                         if (ecopathds.Landing[iFleet, iGroup] + ecopathds.Discard[iFleet, iGroup] > 0)
+                        {
+                            var catchGrid = spaceds.CatchGroupFleetMap[iFleet, iGroup];
+                            if (catchGrid == null)
+                            {
+                                _logger.LogWarning("Skipping catch output for missing spatial catch grid {FleetIndex} and {GroupIndex}", iFleet, iGroup);
+                                continue;
+                            }
+                            //_logger.LogInformation("Processing catch output for spatial catch grid {FleetIndex} and {GroupIndex}", iFleet, iGroup);
+
+                            var liveDiscGrid = spaceds.DiscardSurviveGroupFleetMap[iFleet, iGroup];
+                            var deadDiscGrid = spaceds.DiscardMortGroupFleetMap[iFleet, iGroup];
+
                             for (int ir = 1; ir <= spaceds.InRow; ir++)
                                 for (int ic = 1; ic <= spaceds.InCol; ic++)
                                     if (spaceds.Depth[ir, ic] > 0)
                                     {
                                         // Convert EwE annual densities to monthly absolutes
-                                        double cellCatchesAbs = DensityToKg(spaceds.CatchGroupFleetMap[iFleet, iGroup][ir, ic], ir, ic) * sppProp * spaceds.TimeStep;
-                                        double cellLiveDiscAbs = DensityToKg(spaceds.DiscardSurviveGroupFleetMap[iFleet, iGroup][ir, ic], ir, ic) * sppProp * spaceds.TimeStep;
-                                        double cellDeadDiscAbs = DensityToKg(spaceds.DiscardMortGroupFleetMap[iFleet, iGroup][ir, ic], ir, ic) * sppProp * spaceds.TimeStep;
+                                        double cellCatchesAbs = DensityToKg(catchGrid[ir, ic], ir, ic) * sppProp * spaceds.TimeStep;
+                                        double cellLiveDiscAbs = liveDiscGrid == null ? 0 : DensityToKg(liveDiscGrid[ir, ic], ir, ic) * sppProp * spaceds.TimeStep;
+                                        double cellDeadDiscAbs = deadDiscGrid == null ? 0 : DensityToKg(deadDiscGrid[ir, ic], ir, ic) * sppProp * spaceds.TimeStep;
 
                                         // Tally sales. I'm sure this can be done more elegantly but hey
                                         (int Group, int Fleet) salekey = (iGroup, iFleet);
@@ -880,6 +892,7 @@ namespace Ecopath.EwE
                                         deaddisc[ir, ic] += cellDeadDiscAbs;
                                         bHasData = true;
                                     }
+                        }
 
                         // Finally prepare data for the framework
                         if (bHasData && mlkFleet != null && mlkGroup != null)
@@ -1082,6 +1095,7 @@ namespace Ecopath.EwE
 
                         if (shouldPause || captureSpinUpCatch)
                         {
+                            _logger.LogInformation("EwE - capturing catch and sales data at timestep {Timestep}", iTime);
                             CacheCatchAndSalesData();
                             if (captureSpinUpCatch)
                                 _hcrInitialisationFileService.CaptureCatchTimestep(_catchOut!);

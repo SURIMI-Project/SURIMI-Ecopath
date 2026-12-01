@@ -4,23 +4,23 @@
       "Domain": "FleetSegment",
       "Mappings": [
         {
-          "Source": "gearcode=MHI",
+          "Source": "gearcode=Sealers",
           "Target": "model=fleet;DBID=1"
         },
         {
-          "Source": "gearcode=OTB",
+          "Source": "gearcode=Trawlers",
           "Target": "model=fleet;DBID=2"
         },
         {
-          "Source": "gearcode=PS",
+          "Source": "gearcode=Seainers",
           "Target": "model=fleet;DBID=3"
         },
         {
-          "Source": "gearcode=LNB",
+          "Source": "gearcode=Bait boats",
           "Target": "model=fleet;DBID=4"
         },
         {
-          "Source": "gearcode=TBS",
+          "Source": "gearcode=Shrimpers",
           "Target": "model=fleet;DBID=5"
         }
       ]
@@ -29,39 +29,27 @@
       "Domain": "Species",
       "Mappings": [
         {
-          "Source": "speciescode=HUW",
-          "Target": "model=group;DBID=2"
-        },
-        {
-          "Source": "speciescode=GRW",
-          "Target": "model=group;DBID=2"
-        },
-        {
-          "Source": "speciescode=SEG",
+          "Source": "speciescode=Seals",
           "Target": "model=group;DBID=3"
         },
         {
-          "Source": "speciescode=SEC",
-          "Target": "model=group;DBID=3"
-        },
-        {
-          "Source": "speciescode=COD",
+          "Source": "speciescode=Cod",
           "Target": "model=group;DBID=4"
         },
         {
-          "Source": "speciescode=WHG",
+          "Source": "speciescode=Whiting",
           "Target": "model=group;DBID=5"
         },
         {
-          "Source": "speciescode=MAC",
+          "Source": "speciescode=Mackerel",
           "Target": "model=group;DBID=6"
         },
         {
-          "Source": "speciescode=ANE",
+          "Source": "speciescode=Anchovy",
           "Target": "model=group;DBID=7"
         },
         {
-          "Source": "speciescode=ARA",
+          "Source": "speciescode=Shrimp",
           "Target": "model=group;DBID=8"
         }
       ]

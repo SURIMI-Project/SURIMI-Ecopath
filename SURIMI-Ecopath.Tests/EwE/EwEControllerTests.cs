@@ -168,6 +168,74 @@ namespace Ecopath.Tests.EwE
         }
 
         [Fact]
+        public void GetMseQuotaShares_MatchesUnnamedCountriesAndDistinguishesNamedCountries()
+        {
+            // Arrange
+            var descriptors = new KeyFieldDescriptorRegistry();
+            descriptors.Register(new KeyFieldDescriptor(SpeciesFields.SpeciesCode, KeyDomain.Species, KeyPurpose.Species, FieldKind.Code, true, 10));
+            descriptors.Register(new KeyFieldDescriptor(FishingFields.GearCode, KeyDomain.FleetSegment, KeyPurpose.Gear, FieldKind.Code, true, 10));
+            descriptors.Register(new KeyFieldDescriptor(FishingFields.CountryCode, KeyDomain.FleetSegment, KeyPurpose.Country, FieldKind.Code, false, 3));
+            var speciesKey = new MultiLevelKey(KeyDomain.Species);
+            speciesKey.SetField(SpeciesFields.SpeciesCode, "HKE", descriptors);
+
+            EwEMapping MapFleet(int index, string gear, string? country = null)
+            {
+                var key = new MultiLevelKey(KeyDomain.FleetSegment);
+                key.SetField(FishingFields.GearCode, gear, descriptors);
+                if (country != null)
+                    key.SetField(FishingFields.CountryCode, country, descriptors);
+                return new EwEMapping(key, KeyDomain.FleetSegment, index, descriptors);
+            }
+
+            _configServiceMock.Setup(service => service.Mappings(KeyDomain.Species)).Returns([new EwEMapping(speciesKey, KeyDomain.Species, 26, descriptors)]);
+            _configServiceMock.Setup(service => service.Mappings(KeyDomain.FleetSegment)).Returns(
+                [MapFleet(1, "PS"), MapFleet(2, "OTB"), MapFleet(3, "GNS"), MapFleet(4, "LL"), MapFleet(5, "DRB"),
+                 MapFleet(6, "PS", "FRA"), MapFleet(7, "PS", "ESP"), MapFleet(8, "PS", "PRT")]);
+            _coreMock.SetupGet(core => core.nFleets).Returns(8);
+            for (int i = 1; i <= 7; i++)
+                _coreMock.Setup(core => core.GetMseQuotaShare(i, 26)).Returns(0.125f);
+            IEwEConfiguration configuration = new EwEConfiguration();
+            configuration.FishedGroups.Add(26);
+            var contract = new SurimiContract
+            {
+                Simulation = new Simulation(),
+                Standards = new Standards(),
+                Items = new Items
+                {
+                    FleetSegments =
+                    [
+                        new FleetSegment { GearCode = "PS", CountryCode = "" },
+                        new FleetSegment { GearCode = "OTB", CountryCode = "" },
+                        new FleetSegment { GearCode = "GNS", CountryCode = "" },
+                        new FleetSegment { GearCode = "LL", CountryCode = "" },
+                        new FleetSegment { GearCode = "DRB", CountryCode = "" },
+                        new FleetSegment { GearCode = "PS", CountryCode = "FRA" },
+                        new FleetSegment { GearCode = "PS", CountryCode = "ESP" }
+                    ]
+                }
+            };
+            var controller = new EwEController(_loggerMock.Object, _configServiceMock.Object, _coreMock.Object, descriptors, _multiLevelKeyFactoryMock.Object, _blobStoreMock.Object, _hcrInitialisationFileServiceMock.Object);
+
+            // Act
+            var rows = (List<MseQuotaShare>)typeof(EwEController).GetMethod("GetMseQuotaShares", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(controller, [configuration, contract])!;
+
+            // Assert
+            rows.Should().ContainSingle();
+            rows[0].SpeciesCode.Should().Be("HKE");
+            rows[0].Shares.Should().BeEquivalentTo(new Dictionary<(string GearCode, string CountryCode), double>
+            {
+                [("PS", "")] = 0.125,
+                [("OTB", "")] = 0.125,
+                [("GNS", "")] = 0.125,
+                [("LL", "")] = 0.125,
+                [("DRB", "")] = 0.125,
+                [("PS", "FRA")] = 0.125,
+                [("PS", "ESP")] = 0.125
+            });
+        }
+
+        [Fact]
         public async Task StopAsync_TeardownsCore_AndReturnsTrue()
         {
             // Arrange

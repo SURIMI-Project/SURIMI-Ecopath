@@ -84,7 +84,7 @@ public class EcologyServiceTests : IClassFixture<EcopathWebApplicationFactory>
             @"GetBiomass\EcologyService_GetBiomass.json");
         var getBiomassResponse = await client.GetBiomassAsync(getBiomassRequest);
         getBiomassResponse.SimulationId.Should().Be("123e4567-e89b-12d3-a456-426614174000");
-        getBiomassResponse.BiomassSummary.BiomassGrids.Count.Should().Be(9);
+        getBiomassResponse.BiomassSummary.BiomassGrids.Count.Should().Be(6);
 
         // 5. Get catch disposition and verify the response
         var getCatchDispositionRequest = LoadMessage<GetCatchDispositionRequest>(
