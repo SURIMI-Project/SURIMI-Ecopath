@@ -1,0 +1,79 @@
+{
+  "Domains": [
+    {
+      "Domain": "FleetSegment",
+      "Mappings": [
+        {
+          "Source": "gearcode=OTB;countrycode=GRC",
+          "Target": "model=fleet;DBID=1"
+        },
+        {
+          "Source": "gearcode=PS; countrycode=GRC",
+          "Target": "model=fleet;DBID=2"
+        },
+        {
+          "Source": "gearcode=BS; countrycode=GRC",
+          "Target": "model=fleet;DBID=3"
+        },
+        {
+          "Source": "gearcode=SSC; countrycode=GRC",
+          "Target": "model=fleet;DBID=4"
+        }
+      ]
+    },
+    {
+      "Domain": "Species",
+      "Mappings": [
+        {
+          "Source": "speciescode=CCR1",
+          "Target": "model=group;DBID=9"
+        },
+        {
+          "Source": "speciescode=CCR2",
+          "Target": "model=group;DBID=10"
+        },
+        {
+          "Source": "speciescode=DF1",
+          "Target": "model=group;DBID=24"
+        },
+        {
+          "Source": "speciescode=DF2",
+          "Target": "model=group;DBID=26"
+        },
+        {
+          "Source": "speciescode=DF3",
+          "Target": "model=group;DBID=31"
+        },
+        {
+          "Source": "speciescode=PF1",
+          "Target": "model=group;DBID=15"
+        },
+        {
+          "Source": "speciescode=PF2",
+          "Target": "model=group;DBID=16"
+        }
+      ]
+    },
+    {
+      "Domain": "Market",
+      "Mappings": [
+        {
+          "Source": "gearcode=OTB;marketcode=GRC",
+          "Target": "model=fleet;DBID=1"
+        },
+        {
+          "Source": "gearcode=PS; marketcode=GRC",
+          "Target": "model=fleet;DBID=2"
+        },
+        {
+          "Source": "gearcode=BS; marketcode=GRC",
+          "Target": "model=fleet;DBID=3"
+        },
+        {
+          "Source": "gearcode=SSC; marketcode=GRC",
+          "Target": "model=fleet;DBID=4"
+        }
+      ]
+    }
+  ]
+}
