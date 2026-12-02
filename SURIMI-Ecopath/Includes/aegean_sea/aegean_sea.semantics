@@ -58,19 +58,19 @@
       "Domain": "Market",
       "Mappings": [
         {
-          "Source": "gearcode=OTB;marketcode=GRC",
+          "Source": "gearcode=OTB;marketcode=EU",
           "Target": "model=fleet;DBID=1"
         },
         {
-          "Source": "gearcode=PS; marketcode=GRC",
+          "Source": "gearcode=PS; marketcode=EU",
           "Target": "model=fleet;DBID=2"
         },
         {
-          "Source": "gearcode=BS; marketcode=GRC",
+          "Source": "gearcode=BS; marketcode=EU",
           "Target": "model=fleet;DBID=3"
         },
         {
-          "Source": "gearcode=SSC; marketcode=GRC",
+          "Source": "gearcode=SSC; marketcode=EU",
           "Target": "model=fleet;DBID=4"
         }
       ]
