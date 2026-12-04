@@ -275,7 +275,7 @@ namespace Ecopath.Tests.EwE
                 MarketCode = "MKT",
                 CategoryCode = "",
                 Price = 10,
-                Currency = "EUR",
+                CurrencyCode = "EUR",
                 Timestamp = DateTime.UtcNow
             }
         };
