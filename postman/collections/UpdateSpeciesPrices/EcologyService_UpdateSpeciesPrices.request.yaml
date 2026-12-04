@@ -19,7 +19,7 @@ message:
                     "category_code": "Fresh - Whole",
                     "market_code": "ESSCR",
                     "price": 13777517.712172166,
-                    "currency": "EUR"
+                    "currency_code": "EUR"
                 },
                 {
                     "species": {
@@ -31,7 +31,7 @@ message:
                     "category_code": "Fresh - Whole",
                     "market_code": "ESSCR",
                     "price": 42277357.87747139,
-                    "currency": "EUR"
+                    "currency_code": "EUR"
                 }
             ]
         }

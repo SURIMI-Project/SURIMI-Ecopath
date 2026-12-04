@@ -772,7 +772,7 @@ namespace Ecopath.EwE
 
                 foreach (EwEMapping key in _configurationService.Mappings(KeyDomain.Species))
                 {
-                    Species? species = key.ToObject<SURIMI.Datamodel.Species>(_configuration.IncludeVocabularies);
+                    Species? species = key.ToObject<Species>(_configuration.IncludeVocabularies);
                     if (species != null)
                     {
                         BiomassGrid grid = new()
@@ -898,13 +898,11 @@ namespace Ecopath.EwE
                         if (bHasData && mlkFleet != null && mlkGroup != null)
                         {
                             // Prepare disposition grid
-#pragma warning disable CS8601 // Possible null reference assignment.
                             var grid = new DispositionGrid()
                             {
-                                FleetSegment = mlkFleet.ToObject<SURIMI.Datamodel.FleetSegment>(_configuration.IncludeVocabularies),
-                                Species = mlkGroup.ToObject<SURIMI.Datamodel.Species>(_configuration.IncludeVocabularies)
+                                FleetSegment = mlkFleet.ToObject<FleetSegment>(_configuration.IncludeVocabularies),
+                                Species = mlkGroup.ToObject<Species>(_configuration.IncludeVocabularies)
                             };
-#pragma warning restore CS8601 // Possible null reference assignment.
                             for (int ir = 1; ir <= spaceds.InRow; ir++)
                                 for (int ic = 1; ic <= spaceds.InCol; ic++)
                                     if (spaceds.Depth[ir, ic] > 0)
@@ -941,7 +939,7 @@ namespace Ecopath.EwE
                     var sales = new SalesSummary()
                     {
                         MarketCode = mlkMarket.GetField("marketcode").ToString(_configuration.IncludeVocabularies),
-                        Currency = "EUR", // No conversion here
+                        CurrencyCode = "EUR", // No conversion here
                         Sales = new List<Sale>()
                     };
                     foreach ((int Group, int Fleet) saleKey in TotalSales.Keys.Where(k => k.Fleet == iFleet))
@@ -957,7 +955,7 @@ namespace Ecopath.EwE
                             {
                                 Sale s = new Sale()
                                 {
-                                    GearCode = mlkFleet.GetField(FishingFields.GearCode)!.ToString(_configuration.IncludeVocabularies),
+                                    FleetSegment = mlkFleet.ToObject<FleetSegment>(_configuration.IncludeVocabularies),
                                     SpeciesCode = mlkSpecies.GetField(SpeciesFields.SpeciesCode)!.ToString(_configuration.IncludeVocabularies),
                                     CategoryCode = "",
                                     Quantity = saleTot.Volume,
@@ -1180,21 +1178,23 @@ namespace Ecopath.EwE
 
         public Task<FishingActivitySummary> GetFishingActivityAsync()
         {
+            // _catchOut
             var summary = new FishingActivitySummary()
             {
                 FishingActivities = new List<FishingActivity>()
-                {
-                    new FishingActivity()
-                    {
-                        FleetSegment = new FleetSegment() { GearCode = "OTB", CountryCode = "FRA" },
-                        FishingActivityRatio = 0.5f
-                    },
-                    new FishingActivity()
-                    {
-                        FleetSegment = new FleetSegment() { GearCode = "ART", CountryCode = "ESP" },
-                        FishingActivityRatio = 0.9f
-                    }
-                }
+                // TODO: Implement this properly. For now, just return an empty list of fishing activities.
+                //{
+                //    new FishingActivity()
+                //    {
+                //        FleetSegment = new FleetSegment() { GearCode = "OTB", CountryCode = "FRA" },
+                //        FishingActivityRatio = 0.5f
+                //    },
+                //    new FishingActivity()
+                //    {
+                //        FleetSegment = new FleetSegment() { GearCode = "ART", CountryCode = "ESP" },
+                //        FishingActivityRatio = 0.9f
+                //    }
+                //}
             };
             return Task.FromResult(summary);
         }

@@ -28,7 +28,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="BSR.Surimi.Surimi-Protocol.Grpc.Csharp" Version="1.85.10301.106+6b2079ac565b" />
+    <PackageReference Include="BSR.Surimi.Surimi-Protocol.Grpc.Csharp" Version="1.86.10001.108+9c41d39f37f2" />
     <PackageReference Include="CsvHelper" Version="33.1.0" />
     <PackageReference Include="Eii.BlobStore.S3" Version="1.0.*" />
     <PackageReference Include="Eii.ControlledVocabularies" Version="1.0.*" />

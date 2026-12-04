@@ -105,7 +105,7 @@ public class EcologyServiceTests : IClassFixture<EcopathWebApplicationFactory>
             @"GetFishingActivity\EcologyService_GetFishingActivity.json");
         var getFishingActivityResponse = await client.GetFishingActivityAsync(getFishingActivityRequest);
         getFishingActivityResponse.SimulationId.Should().Be("123e4567-e89b-12d3-a456-426614174000");
-        getFishingActivityResponse.FishingActivitySummary.FishingActivities.Count.Should().Be(2);
+        getFishingActivityResponse.FishingActivitySummary.FishingActivities.Count.Should().Be(0);
 
 
         // 5. Finalise simulation

@@ -320,7 +320,7 @@ public class EcologyService : Grpc.Surimi.EcologyService.EcologyServiceBase
                 var grpcSummary = new MarketSales
                 {
                     MarketCode = summary.MarketCode,
-                    Currency = summary.Currency,
+                    CurrencyCode = summary.CurrencyCode,
                 };
 
                 if (summary.Sales != null)
@@ -336,8 +336,8 @@ public class EcologyService : Grpc.Surimi.EcologyService.EcologyServiceBase
                         },
                         FleetSegment = new FleetSegment()
                         {
-                            GearCode = sale.GearCode,
-                            CountryCode = summary.MarketCode == "ES" ? "ESP" : "FRA"    // TODO This is a hack to get the country code for the fleet segment. 
+                            GearCode = sale.FleetSegment.GearCode,
+                            CountryCode = sale.FleetSegment.CountryCode,
                         },
                         Quantity = sale.Quantity,
                         Value = sale.Value,
@@ -365,7 +365,7 @@ public class EcologyService : Grpc.Surimi.EcologyService.EcologyServiceBase
                 SpeciesCode = p.Species.SpeciesCode,
                 CategoryCode = p.CategoryCode,
                 Price = p.Price,
-                Currency = p.Currency,
+                CurrencyCode = p.CurrencyCode,
                 MarketCode = p.MarketCode,
                 Timestamp = request.DateTime.ToDateTime()
             })
@@ -448,7 +448,7 @@ public class EcologyService : Grpc.Surimi.EcologyService.EcologyServiceBase
             },
             Standards = new SURIMI.Datamodel.Standards()
             {
-                Currency = simulation.Standards.Currency,
+                CurrencyCode = simulation.Standards.CurrencyCode,
                 CountryCode = simulation.Standards.CountryCode,
                 DateAndTime = simulation.Standards.DateAndTime,
                 GearCode = simulation.Standards.GearCode,
@@ -490,7 +490,7 @@ public class EcologyService : Grpc.Surimi.EcologyService.EcologyServiceBase
                 Currencies = simulation.Items.Currencies
                     .Select(c => new SURIMI.Datamodel.Currency
                     {
-                        CurrencyCode = c.Code
+                        CurrencyCode = c.CurrencyCode
                     })
                     .ToList(),
                 Markets = simulation.Items.Markets
