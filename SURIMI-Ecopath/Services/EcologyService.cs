@@ -1,4 +1,3 @@
-using Ecopath.EwE;
 using Grpc.Core;
 using Grpc.Surimi;
 using SURIMI.Common.gRPC;
@@ -330,7 +329,7 @@ public class EcologyService : Grpc.Surimi.EcologyService.EcologyServiceBase
                         {
                             // Note that the market does not distinguish species sizes, ages and lengths, and ignores gear specifics other than gearcode.
                             // Although this is by design but may have to be revisited; the limitations seem like an oversight.
-                            SpeciesCode = sale.SpeciesCode
+                            SpeciesCode = sale.Species?.SpeciesCode
                         },
                         FleetSegment = new FleetSegment()
                         {

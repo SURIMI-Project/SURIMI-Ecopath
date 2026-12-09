@@ -1,6 +1,4 @@
-﻿using System.Diagnostics;
-using System.Text;
-using Ecopath.EwE.Prices;
+﻿using Ecopath.EwE.Prices;
 using Ecopath.EwE.Wrapper;
 using Ecopath.Services;
 using Eii.BlobStore;
@@ -14,6 +12,8 @@ using EwECore.Plugins;
 using EwECore.SpatialData;
 using EwEUtils.Utilities;
 using SURIMI.Datamodel;
+using System.Diagnostics;
+using System.Text;
 
 namespace Ecopath.EwE
 {
@@ -1029,7 +1029,7 @@ namespace Ecopath.EwE
                                 Sale s = new Sale()
                                 {
                                     FleetSegment = mlkFleet.ToObject<FleetSegment>(_configuration.IncludeVocabularies),
-                                    SpeciesCode = mlkSpecies.GetField(SpeciesFields.SpeciesCode)!.ToString(_configuration.IncludeVocabularies),
+                                    Species = mlkSpecies.ToObject<Species>(_configuration.IncludeVocabularies),
                                     CategoryCode = "",
                                     Quantity = saleTot.Volume,
                                     Value = saleTot.Value
