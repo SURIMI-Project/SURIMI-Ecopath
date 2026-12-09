@@ -1,6 +1,4 @@
-﻿using System.Diagnostics;
-using System.Text;
-using Ecopath.EwE.Prices;
+﻿using Ecopath.EwE.Prices;
 using Ecopath.EwE.Wrapper;
 using Ecopath.Services;
 using Eii.BlobStore;
@@ -14,6 +12,8 @@ using EwECore.Plugins;
 using EwECore.SpatialData;
 using EwEUtils.Utilities;
 using SURIMI.Datamodel;
+using System.Diagnostics;
+using System.Text;
 
 namespace Ecopath.EwE
 {
@@ -317,7 +317,7 @@ namespace Ecopath.EwE
             for (int iGroup = 1; iGroup <= _core.nGroups; iGroup++)
             {
                 // Create a species proportion object for each group, to track how much of the group is made up of which species
-                _groupSpeciesProportions[iGroup] = GroupSpeciesProportionsFactory.Create(_core, iGroup, _configurationService.Mappings(KeyDomain.Species));
+                _groupSpeciesProportions[iGroup] = GroupSpeciesProportionsFactory.Create(_core, iGroup, _configurationService.Mappings(KeyDomain.Species), true);
                 // Flag fished groups
                 if (_core.get_EcopathGroupInputs(iGroup).IsFished)
                     _configuration.FishedGroups.Add(iGroup);
@@ -1012,7 +1012,7 @@ namespace Ecopath.EwE
                     var sales = new SalesSummary()
                     {
                         MarketCode = mlkMarket.GetField("marketcode").ToString(_configuration.IncludeVocabularies),
-                        CurrencyCode = "EUR", // No conversion here
+                        CurrencyCode = "EUR", // ToDo: read from contract
                         Sales = new List<Sale>()
                     };
                     foreach ((int Group, int Fleet) saleKey in TotalSales.Keys.Where(k => k.Fleet == iFleet))
@@ -1029,7 +1029,7 @@ namespace Ecopath.EwE
                                 Sale s = new Sale()
                                 {
                                     FleetSegment = mlkFleet.ToObject<FleetSegment>(_configuration.IncludeVocabularies),
-                                    SpeciesCode = mlkSpecies.GetField(SpeciesFields.SpeciesCode)!.ToString(_configuration.IncludeVocabularies),
+                                    Species = mlkSpecies.ToObject<Species>(_configuration.IncludeVocabularies),
                                     CategoryCode = "",
                                     Quantity = saleTot.Volume,
                                     Value = saleTot.Value

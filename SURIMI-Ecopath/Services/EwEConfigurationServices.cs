@@ -101,12 +101,12 @@ namespace Ecopath.Services
             var reg = ModelContextDescriptorRegistry.Create();
             var context = new ModelContext(reg, m_multiLevelKeyFactory);
 
-            // ToDo: make this real once the model has loaded
-            context.SetModelName("EwE Demo");
-            context.SetAreaName("NE Atlantic");
-            context.SetBoundingBox(35.0, -25.0, 70.0, 20.0);
-            context.SetYears(1990, 2020);
-            context.SetTimestamp(DateTime.UtcNow);
+            //// ToDo: make this real once the model has loaded
+            //context.SetModelName("EwE Demo");
+            //context.SetAreaName("NE Atlantic");
+            //context.SetBoundingBox(35.0, -25.0, 70.0, 20.0);
+            //context.SetYears(1990, 2020);
+            //context.SetTimestamp(DateTime.UtcNow);
 
             return configuration;
         }
