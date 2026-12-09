@@ -25,8 +25,13 @@ namespace Ecopath.EwE.Wrapper
         bool LoadEcospaceScenario(int scenario);
         void DiscardChanges();
         void CloseModel();
+
+        /// <summary>Requests a cooperative stop and releases the Ecospace pause. The caller must wait for RunEcospace to return before teardown.</summary>
         void StopEcospace();
+
+        /// <summary>Runs Ecospace synchronously on the calling thread, including completion callbacks. Do not start a second engine-owned worker.</summary>
         void RunEcospace(ref cCore.EcoSpaceInterfaceDelegate? dgt);
+
         void Dispose();
         cEcospaceModelParameters EcospaceModelParameters { get; }
         public cAuxiliaryData AuxillaryData(string strValueId);
@@ -57,7 +62,7 @@ namespace Ecopath.EwE.Wrapper
         /// <summary>Creates the underlying cCore and cPluginManager. Must be called before any other member.</summary>
         void Initialize();
 
-        /// <summary>Closes and disposes the underlying cCore and cPluginManager, resetting this instance to an uninitialized state.</summary>
+        /// <summary>Discards changes, closes and disposes the underlying cCore and cPluginManager, resetting this instance to an uninitialized state. Call only after RunEcospace has returned.</summary>
         void Teardown();
 
         // --- Utility methods ---

@@ -64,7 +64,12 @@ namespace Ecopath.EwE
         private readonly IKeyFieldDescriptorRegistry _keyFieldDescriptorRegistry;
         private readonly IMultiLevelKeyFactory _multiLevelKeyFactory;
 
-        private RunStates m_runstate = RunStates.idle;
+        private volatile RunStates m_runstate = RunStates.idle;
+        private readonly SemaphoreSlim m_lifecycleGate = new(1, 1);
+        private readonly object m_callbackLock = new();
+        private volatile bool m_stopRequested;
+        private volatile bool m_workerFailed;
+        private bool m_tornDown;
 
         /// <summary>Event for internal state monitoring.</summary>
         private event Action<RunStates>? OnRunStateChanged;
@@ -111,8 +116,8 @@ namespace Ecopath.EwE
         /// </summary>
         public void Dispose()
         {
-            ForceStop();
-            _core.Teardown(); // No-op if already torn down
+            if (!StopAsync().GetAwaiter().GetResult())
+                throw new TimeoutException("Ecospace did not stop; the running core has not been disposed.");
         }
 
         #region EwE helpers
@@ -165,10 +170,23 @@ namespace Ecopath.EwE
         /// <returns></returns>
         public async Task<int> StartAsync(SurimiContract surimiContract, string scenarioName, string climateScenarioCode, CancellationToken cancellationToken)
         {
-            // Check readiness
-            if (RunState != RunStates.idle)
-                throw new Exception("EwE controller already busy, aborting");
+            await m_lifecycleGate.WaitAsync(cancellationToken);
+            try
+            {
+                // Check readiness
+                if (m_stopRequested || RunState != RunStates.idle)
+                    throw new InvalidOperationException("EwE controller is busy or has been stopped.");
 
+                return await StartCoreAsync(surimiContract, scenarioName, climateScenarioCode, cancellationToken);
+            }
+            finally
+            {
+                m_lifecycleGate.Release();
+            }
+        }
+
+        private async Task<int> StartCoreAsync(SurimiContract surimiContract, string scenarioName, string climateScenarioCode, CancellationToken cancellationToken)
+        {
             // Commence configuration
             _hcrInitialisationFileService.BeginInitialization();
             RunState = RunStates.starting;
@@ -353,37 +371,47 @@ namespace Ecopath.EwE
                 writer.Enabled = bEnable && _configuration.WriteOutput;
             }
 
-            // Start running Ecospace up to the point where intended simulations begin
-            var tcs = new TaskCompletionSource();
-            void Handler(RunStates state)
-            {
-                if (state == RunStates.waiting)
-                    tcs.TrySetResult();
-            }
-            OnRunStateChanged += Handler;
-
-            // Phew, we managed to plow through. Run Ecospace!
-            _thread = new Thread(RunEcospace);
-            _thread.Start();
-
             // Set spin-up progress trackers. Needed because we need to look one time step ahead for pausing
+            // Set trackers before the worker can reach its first callback.
             _numSpinUpSteps = ds.UseSpinUp ? (int)(ds.SpinUpYears / ds.TimeStep) : 0;
             _spinUpStep = 0;
 
-            var completedTask = await Task.WhenAny(tcs.Task);
-            OnRunStateChanged -= Handler;
-
-            if (completedTask != tcs.Task)
+            // Start running Ecospace up to the point where intended simulations begin
+            var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            void Handler(RunStates state)
             {
-                // We hit a timeout; need to log that
-                _logger.LogInformation("EwE - Ecospace initialization timed out; this run is dead in the water");
-                ForceStop();
+                if (state is RunStates.waiting or RunStates.idle or RunStates.stopping)
+                    tcs.TrySetResult();
             }
+
+            OnRunStateChanged += Handler;
+            try
+            {
+                lock (m_callbackLock)
+                {
+                    if (m_stopRequested)
+                        return -1;
+
+                    // Phew, we managed to plow through. Run Ecospace!
+                    _thread = new Thread(RunEcospace);
+                    _thread.Start();
+                }
+
+                await tcs.Task.WaitAsync(cancellationToken);
+            }
+            finally
+            {
+                OnRunStateChanged -= Handler;
+            }
+
             // Ready when running Ecospace is waiting for further instructions
+            if (m_stopRequested || RunState != RunStates.waiting)
+                return -1;
+
             if (_hcrInitialisationFileService.Enabled)
                 await _hcrInitialisationFileService.WriteInitialFilesAsync(_biomassOut!, GetDefaultHarvestControlRules(), scenarioName, cancellationToken);
 
-            return (RunState == RunStates.waiting) ? 1 : -1;
+            return 1;
         }
 
         /// <summary>
@@ -391,48 +419,93 @@ namespace Ecopath.EwE
         /// </summary>
         public async Task<bool> ContinueAsync(int timeoutMs = 60000)
         {
-            if (RunState != RunStates.waiting) return false;
-
-            // Need to wait for RunState to switch back to Waiting. Only return after
-            var tcs = new TaskCompletionSource();
-
+            var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             void Handler(RunStates state)
             {
-                if (state == RunStates.waiting)
+                if (state is RunStates.waiting or RunStates.idle or RunStates.stopping)
                     tcs.TrySetResult();
             }
-            OnRunStateChanged += Handler;
 
-            // Carry on
-            _logger.LogInformation("EwE - Continue");
-            RunState = RunStates.running;
-            _core.EcospacePaused = false;
+            lock (m_callbackLock)
+            {
+                if (m_stopRequested || RunState != RunStates.waiting)
+                    return false;
 
-            var completedTask = await Task.WhenAny(tcs.Task, Task.Delay(timeoutMs));
-            OnRunStateChanged -= Handler;
+                OnRunStateChanged += Handler;
 
-            return true;
+                // Carry on
+                _logger.LogInformation("EwE - Continue");
+                RunState = RunStates.running;
+                _core.EcospacePaused = false;
+            }
+
+            try
+            {
+                var completedTask = await Task.WhenAny(tcs.Task, Task.Delay(timeoutMs));
+                if (completedTask != tcs.Task)
+                {
+                    _logger.LogError("EwE - simulation step timed out after {TimeoutMs} ms", timeoutMs);
+                    return false;
+                }
+                return !m_stopRequested && !m_workerFailed && RunState is RunStates.waiting or RunStates.idle;
+            }
+            finally
+            {
+                OnRunStateChanged -= Handler;
+            }
         }
 
-        /// <summary>
-        /// Stop any simulation. Interrupts the Ecospace thread and tears down the EwE core.
-        /// Never calls StopEcospace() because that call does not return.
-        /// </summary>
-        /// <returns></returns>
-        public Task<bool> StopAsync(int timeoutMs = 10000)
+        /// <inheritdoc />
+        public async Task<bool> StopAsync(int timeoutMs = 10000)
         {
-            _logger.LogInformation("EwE - stopping simulation");
+            ArgumentOutOfRangeException.ThrowIfNegative(timeoutMs);
+            var timer = Stopwatch.StartNew();
+            m_stopRequested = true;
+            lock (m_callbackLock)
+            {
+                if (!m_tornDown)
+                    RunState = RunStates.stopping;
+            }
 
-            ForceStop(); // Interrupt the Ecospace thread and set RunState = idle
+            if (!await m_lifecycleGate.WaitAsync(Math.Max(0, timeoutMs - (int)timer.ElapsedMilliseconds)))
+            {
+                _logger.LogError("EwE - timed out waiting for simulation lifecycle after {TimeoutMs} ms; core retained", timeoutMs);
+                return false;
+            }
 
-            // Give the thread a brief window to observe the interrupt and exit cleanly
-            _thread?.Join(2000);
-            _thread = null;
+            try
+            {
+                if (m_tornDown)
+                    return true;
 
-            _core.Teardown(); // CloseModel + Dispose + null internals
-            _configuration = null;
+                _logger.LogInformation("EwE - stopping simulation");
+                var thread = _thread;
+                lock (m_callbackLock)
+                {
+                    if (thread?.IsAlive == true)
+                        _core.StopEcospace();
+                }
 
-            return Task.FromResult(true);
+                if (thread?.IsAlive == true && !await Task.Run(() => thread.Join(Math.Max(0, timeoutMs - (int)timer.ElapsedMilliseconds))))
+                {
+                    _logger.LogError("EwE - simulation did not stop within {TimeoutMs} ms; core retained", timeoutMs);
+                    return false;
+                }
+
+                lock (m_callbackLock)
+                {
+                    _core.Teardown();
+                    _thread = null;
+                    _configuration = null;
+                    m_tornDown = true;
+                    RunState = RunStates.idle;
+                }
+                return true;
+            }
+            finally
+            {
+                m_lifecycleGate.Release();
+            }
         }
 
         public Task<bool> UpdatePricesAsync(List<SpeciesPrice> speciesPrices)
@@ -1010,24 +1083,24 @@ namespace Ecopath.EwE
 
         private void RunEcospace()
         {
-            cCore.EcoSpaceInterfaceDelegate? dgt = null;
-            _core.RunEcospace(ref dgt);
-        }
-
-        private void ForceStop()
-        {
-            _logger.LogInformation("EwE - !! Force stop received");
             try
             {
-                if (_thread != null && _thread.IsAlive)
-                    _thread.Interrupt();
+                cCore.EcoSpaceInterfaceDelegate? dgt = null;
+                _core.RunEcospace(ref dgt);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "In ForceStopEwE - exception");
+                m_workerFailed = true;
+                _logger.LogError(ex, "EwE - simulation worker failed");
             }
-
-            RunState = RunStates.idle; // Manually reset to idle if needed
+            finally
+            {
+                lock (m_callbackLock)
+                {
+                    if (!m_stopRequested)
+                        RunState = RunStates.idle;
+                }
+            }
         }
 
         public IPlugin? GetPlugin(System.Type t)
@@ -1049,8 +1122,22 @@ namespace Ecopath.EwE
         /// -------------------------------------------------------------------
         private void BridgeCallback(cEcospaceBridgePlugin.EventType e, int iTime)
         {
-            if (RunState == RunStates.stopping) return;
+            lock (m_callbackLock)
+            {
+                if (m_stopRequested || m_tornDown)
+                {
+                    // EwE resets its stop flag during startup. Reassert it on the run thread.
+                    if (Thread.CurrentThread == _thread)
+                        _core.StopEcospace();
+                    return;
+                }
 
+                HandleBridgeCallback(e, iTime);
+            }
+        }
+
+        private void HandleBridgeCallback(cEcospaceBridgePlugin.EventType e, int iTime)
+        {
             try
             {
                 switch (e)
@@ -1115,12 +1202,6 @@ namespace Ecopath.EwE
 
                     case cEcospaceBridgePlugin.EventType.EndRun:
                         _logger.LogInformation("EwE - end run callback");
-
-                        // Clear all modifications made to core data, if any
-                        _core.DiscardChanges();
-                        // Correctly reset the state and clean up
-                        RunState = RunStates.idle;
-                        _thread = null;
                         break;
 
                     default:
