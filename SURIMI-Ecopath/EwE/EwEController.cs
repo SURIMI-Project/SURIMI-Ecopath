@@ -456,7 +456,7 @@ namespace Ecopath.EwE
         }
 
         /// <inheritdoc />
-        public async Task<bool> StopAsync(int timeoutMs = 10000)
+        public async Task<bool> StopAsync(int timeoutMs = 300000)   // 5 minutes
         {
             ArgumentOutOfRangeException.ThrowIfNegative(timeoutMs);
             var timer = Stopwatch.StartNew();
