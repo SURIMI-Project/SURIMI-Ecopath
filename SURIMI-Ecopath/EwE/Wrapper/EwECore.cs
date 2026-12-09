@@ -40,6 +40,8 @@ namespace Ecopath.EwE.Wrapper
         public void Teardown()
         {
             if (m_core == null) return;
+            // Clear all modifications made to core data, if any
+            m_core.DiscardChanges();
             m_core.CloseModel();
             m_core.Dispose();
             m_core = null;
@@ -98,8 +100,14 @@ namespace Ecopath.EwE.Wrapper
 
         public bool RunEcosim() => Core.RunEcosim();
 
-        public void RunEcospace(ref cCore.EcoSpaceInterfaceDelegate? dgt) => Core.RunEcospace(ref dgt);
+        /// <inheritdoc />
+        public void RunEcospace(ref cCore.EcoSpaceInterfaceDelegate? dgt)
+        {
+            if (!Core.RunEcospace(ref dgt, RunOnThread: false))
+                throw new InvalidOperationException("Ecospace run failed.");
+        }
 
+        /// <inheritdoc />
         public void StopEcospace() => Core.StopEcospace();
 
         public cAuxiliaryData AuxillaryData(string strValueId) => Core.get_AuxillaryData(strValueId);

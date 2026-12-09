@@ -4,23 +4,23 @@
       "Domain": "FleetSegment",
       "Mappings": [
         {
-          "Source": "gearcode=Sealers",
-          "Target": "model=fleet;DBID=1"
+            "Source": "gearcode=MHI",
+            "Target": "model=fleet;DBID=1"
         },
         {
-          "Source": "gearcode=Trawlers",
+          "Source": "gearcode=OTB",
           "Target": "model=fleet;DBID=2"
         },
         {
-          "Source": "gearcode=Seainers",
+          "Source": "gearcode=PS",
           "Target": "model=fleet;DBID=3"
         },
         {
-          "Source": "gearcode=Bait boats",
+          "Source": "gearcode=LNB",
           "Target": "model=fleet;DBID=4"
         },
         {
-          "Source": "gearcode=Shrimpers",
+          "Source": "gearcode=TBS",
           "Target": "model=fleet;DBID=5"
         }
       ]
@@ -29,35 +29,30 @@
       "Domain": "Species",
       "Mappings": [
         {
-          "Source": "speciescode=Seals",
+          "Source": "speciescode=ZPX",
           "Target": "model=group;DBID=3"
         },
         {
-          "Source": "speciescode=Cod",
+          "Source": "speciescode=COD",
           "Target": "model=group;DBID=4"
         },
         {
-          "Source": "speciescode=Whiting",
+          "Source": "speciescode=WHG",
           "Target": "model=group;DBID=5"
         },
         {
-          "Source": "speciescode=Mackerel",
+          "Source": "speciescode=MAC",
           "Target": "model=group;DBID=6"
         },
         {
-          "Source": "speciescode=Anchovy",
+          "Source": "speciescode=ANE",
           "Target": "model=group;DBID=7"
         },
         {
-          "Source": "speciescode=Shrimp",
+          "Source": "speciescode=ARA",
           "Target": "model=group;DBID=8"
         }
       ]
-    },
-    {
-      "Domain": "Market",
-      "Mappings": [
-	  ]
     }
   ]
 }

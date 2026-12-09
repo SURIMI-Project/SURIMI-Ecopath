@@ -40,8 +40,11 @@ public class EcologyService : Grpc.Surimi.EcologyService.EcologyServiceBase
         }
         catch (Exception ex)
         {
-            m_simulationScopeManager.RemoveSimulationScope(request.SimulationId);
             m_logger.LogError(ex, "In Initialise. EwE - exception ...{Message}", ex.Message);
+            if (await controller.StopAsync())
+                m_simulationScopeManager.RemoveSimulationScope(request.SimulationId);
+            else
+                m_logger.LogError("Retained simulation {SimulationId} because its engine has not stopped after failed initialization", request.SimulationId);
             throw;
         }
     }
@@ -58,16 +61,13 @@ public class EcologyService : Grpc.Surimi.EcologyService.EcologyServiceBase
             {
                 throw new RpcException(new Status(StatusCode.Internal, "Failed to finalise Ecopath"));
             }
+            m_simulationScopeManager.RemoveSimulationScope(request.SimulationId);
             return new FinaliseSimulationResponse() { SimulationId = request.SimulationId };
         }
         catch (Exception ex)
         {
             m_logger.LogError(ex, "In Finalise - exception");
             throw;
-        }
-        finally
-        {
-            m_simulationScopeManager.RemoveSimulationScope(request.SimulationId);
         }
     }
 
@@ -83,16 +83,13 @@ public class EcologyService : Grpc.Surimi.EcologyService.EcologyServiceBase
             {
                 throw new RpcException(new Status(StatusCode.Internal, "Failed to cancel Ecopath"));
             }
+            m_simulationScopeManager.RemoveSimulationScope(request.SimulationId);
             return new CancelSimulationResponse() { SimulationId = request.SimulationId };
         }
         catch (Exception ex)
         {
             m_logger.LogError(ex, "In Cancel - exception");
             throw;
-        }
-        finally
-        {
-            m_simulationScopeManager.RemoveSimulationScope(request.SimulationId);
         }
     }
 
@@ -101,7 +98,8 @@ public class EcologyService : Grpc.Surimi.EcologyService.EcologyServiceBase
         var controller = m_simulationScopeManager.GetSimulation(request.SimulationId);
         m_logger.LogInformation("Simulate step for simulation {SimulationId}", request.SimulationId);
 
-        var res = await controller.ContinueAsync();
+        if (!await controller.ContinueAsync())
+            throw new RpcException(new Status(StatusCode.FailedPrecondition, "Ecopath did not complete the simulation step; it may be stopping or no longer running"));
 
         return new SimulateStepResponse() { SimulationId = request.SimulationId };
     }

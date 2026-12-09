@@ -1,10 +1,14 @@
+using Ecopath.EwE;
+using Ecopath.Services;
 using FluentAssertions;
 using Google.Rpc;
 using Grpc.Core;
 using Grpc.Net.Client;
 using Grpc.Surimi;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 using YamlDotNet.RepresentationModel;
+using EcologyService = Grpc.Surimi.EcologyService;
 
 namespace Ecopath.IntegrationTests;
 
@@ -115,22 +119,36 @@ public class EcologyServiceTests : IClassFixture<EcopathWebApplicationFactory>
         finaliseResponse.SimulationId.Should().Be("123e4567-e89b-12d3-a456-426614174000");
     }
 
-    [Fact]
-    public async Task CancelSimulation_AfterInitialise_ReturnsSimulationId()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(8)]
+    public async Task CancelSimulation_AfterConcurrentInitialisation_StopsAndRemovesEverySimulation(int simulationCount)
     {
+        // Arrange
         var client = CreateClient();
+        var requests = Enumerable.Range(0, simulationCount).Select(_ =>
+        {
+            var request = LoadMessage<InitialiseSimulationRequest>(
+                @"InitialiseSimulation\EcologyService_InitialiseSimulation.json");
+            request.SimulationId = Guid.NewGuid().ToString();
+            return request;
+        }).ToArray();
+        await Task.WhenAll(requests.Select(request => client.InitialiseSimulationAsync(request).ResponseAsync));
+        var manager = _factory.Services.GetRequiredService<ISimulationScopeManager>();
+        var controllers = requests.Select(request => manager.GetSimulation(request.SimulationId)).ToArray();
 
-        // Initialise first so there is an active simulation to cancel
-        var initialiseRequest = LoadMessage<InitialiseSimulationRequest>(
-            @"InitialiseSimulation\EcologyService_InitialiseSimulation.json");
-        await client.InitialiseSimulationAsync(initialiseRequest);
+        // Act
+        var responses = await Task.WhenAll(requests.Select(request =>
+            client.CancelSimulationAsync(new CancelSimulationRequest { SimulationId = request.SimulationId }).ResponseAsync));
 
-        // Cancel the simulation
-        var cancelRequest = LoadMessage<CancelSimulationRequest>(
-            @"CancelSimulation\EcologyService_CancelSimulation.json");
-        var cancelResponse = await client.CancelSimulationAsync(cancelRequest);
-
-        cancelResponse.SimulationId.Should().Be("123e4567-e89b-12d3-a456-426614174000");
+        // Assert
+        responses.Select(response => response.SimulationId).Should().BeEquivalentTo(requests.Select(request => request.SimulationId));
+        controllers.Should().OnlyContain(controller => controller.RunState == EwEController.RunStates.idle);
+        foreach (var request in requests)
+        {
+            var getSimulation = () => manager.GetSimulation(request.SimulationId);
+            getSimulation.Should().Throw<RpcException>().Which.StatusCode.Should().Be(StatusCode.NotFound);
+        }
     }
 
     [Fact]
