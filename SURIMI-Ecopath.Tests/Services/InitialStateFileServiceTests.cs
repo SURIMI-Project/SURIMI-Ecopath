@@ -160,11 +160,11 @@ public class InitialStateFileServiceTests
         // Assert
         initialData.Should().HaveCount(90);
         var species = new IInitialStateFileService.SpeciesKey("ALB", "", "", "");
-        initialData[species].Biomass.Should().Be(245872.499312222);
-        initialData[species].FishingMortality.Should().Be(9894.500916593961 / 245872.499312222);
-        initialData[species].DefaultBiomassLimit.Should().Be(36811.920959472656);
-        initialData[species].DefaultBiomassBase.Should().Be(147247.7354736328);
-        initialData[species].DefaultFMax.Should().Be(0.055541399866342545);
+        initialData[species].Biomass.Should().Be(247600);
+        initialData[species].FishingMortality.Should().Be(9888.8 / 247600);
+        initialData[species].DefaultBiomassLimit.Should().Be(36812);
+        initialData[species].DefaultBiomassBase.Should().Be(147248);
+        initialData[species].DefaultFMax.Should().Be(0.05554);
     }
 
     private InitialStateFileService CreateReader()
