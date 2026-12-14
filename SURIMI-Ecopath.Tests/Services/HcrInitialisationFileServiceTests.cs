@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Ecopath.Services;
 using Eii.BlobStore;
@@ -186,6 +187,87 @@ public class HcrInitialisationFileServiceTests
         }
         finally
         {
+            Environment.SetEnvironmentVariable(environmentVariable, previousValue);
+        }
+    }
+
+    [Theory]
+    [InlineData(10137830.549609708, "10137831")]
+    [InlineData(123.456789, "123.46")]
+    [InlineData(4.3434343434, "4.3434")]
+    [InlineData(0.0010607830481603742, "0.00106")]
+    [InlineData(0, "0")]
+    [InlineData(1, "1")]
+    [InlineData(10, "10")]
+    [InlineData(10000, "10000")]
+    [InlineData(12.5, "12.5")]
+    [InlineData(0.000004, "0")]
+    [InlineData(0.000006, "0.00001")]
+    [InlineData(0.999999, "1")]
+    [InlineData(9.99999, "10")]
+    public async Task WriteInitialFilesAsync_FormatsOnlyHcrNumbers(double value, string expected)
+    {
+        // Arrange
+        const string environmentVariable = "CREATE_HCR_INITIALISE_FILES";
+        string? previousValue = Environment.GetEnvironmentVariable(environmentVariable);
+        CultureInfo previousCulture = CultureInfo.CurrentCulture;
+        Environment.SetEnvironmentVariable(environmentVariable, "true");
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("nl-NL");
+
+        try
+        {
+            var uploadedFiles = new Dictionary<string, string>();
+            var blobStore = new Mock<IBlobStore>();
+            blobStore
+                .Setup(store => store.UploadAsync(
+                    It.IsAny<string>(),
+                    PathType.Output,
+                    It.IsAny<Stream>(),
+                    "text/csv",
+                    It.IsAny<IReadOnlyDictionary<string, string>>(),
+                    It.IsAny<CancellationToken>()))
+                .Callback<string, PathType, Stream, string, IReadOnlyDictionary<string, string>, CancellationToken>(
+                    (fileName, _, content, _, _, _) =>
+                    {
+                        using var reader = new StreamReader(content, Encoding.UTF8, true, 1024, true);
+                        uploadedFiles[fileName] = reader.ReadToEnd();
+                    })
+                .Returns(Task.CompletedTask);
+
+            var service = new HcrInitialisationFileService(blobStore.Object, Mock.Of<ILogger<HcrInitialisationFileService>>());
+            service.BeginInitialization();
+            var biomass = new Biomass { MeasurementUnit = "kg" };
+            var biomassGrid = new BiomassGrid { Species = new Species { SpeciesCode = "SPC" } };
+            biomassGrid.BiomassCells.Add(new BiomassCell { Biomass = value });
+            biomass.BiomassGrids.Add(biomassGrid);
+            var catchSummary = new CatchDispositionSummary();
+            var catchGrid = new DispositionGrid
+            {
+                FleetSegment = new FleetSegment { GearCode = "GEAR", CountryCode = "USA" },
+                Species = new Species { SpeciesCode = "SPC" }
+            };
+            catchGrid.DispositionCells.Add(new DispositionCell { GrossCatchBiomass = value });
+            catchSummary.DispositionGrids.Add(catchGrid);
+            service.CaptureCatchTimestep(catchSummary);
+            for (int timestep = 1; timestep < 12; timestep++)
+                service.CaptureCatchTimestep(new CatchDispositionSummary());
+            DefaultHarvestControlRules[] rules = [new("SPC", "", "", "", value, value, value)];
+
+            // Act
+            await service.WriteInitialFilesAsync(biomass, rules, "scenario", CancellationToken.None);
+
+            // Assert
+            uploadedFiles["scenario/scenario_initial_hrc_data.csv"].Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Should().Equal(
+                "SpeciesCode,LengthClass,Age,LifeStage,Biomass,Catch,BiomassLimit,BiomassBase,FMax",
+                $"SPC,,,,{expected},{expected},{expected},{expected},{expected}");
+            uploadedFiles["scenario/scenario_initial_quota.csv"].Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Should().Equal(
+                "species_code,life_stage,TAC",
+                $"SPC,,{value.ToString(CultureInfo.InvariantCulture)}");
+            biomassGrid.BiomassCells.Single().Biomass.Should().Be(value);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previousCulture;
             Environment.SetEnvironmentVariable(environmentVariable, previousValue);
         }
     }

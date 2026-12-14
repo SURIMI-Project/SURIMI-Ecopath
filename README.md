@@ -85,6 +85,8 @@ For sizing separate worker processes, use the sampled peak **total** process mem
 
 Missing files, malformed or duplicate rows, negative/non-finite values, and zero biomass in the mortality calculation produce errors rather than incomplete results.
 
+Generated HCR data CSVs round values at least 1 to approximately five significant digits without discarding integer digits (for example, `4.3434343434` becomes `4.3434`, and `10137830.549609708` becomes `10137831`). Values below 1 use up to five decimal places (`0.0010607830481603742` becomes `0.00106`); values below `0.000005` round to zero. Trailing decimal zeros are omitted. This formatting applies only to the HCR data export, not in-memory calculations or the other CSV exports.
+
 
 ## Visual package manager doesnt't work
 The visual package manager in Visual Studio does not work for the Buf packages.

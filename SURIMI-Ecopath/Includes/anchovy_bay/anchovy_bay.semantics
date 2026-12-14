@@ -4,23 +4,23 @@
       "Domain": "FleetSegment",
       "Mappings": [
         {
-            "Source": "gearcode=MHI",
-            "Target": "model=fleet;DBID=1"
+          "Source": "gearcode=MHI;countrycode=XAB",
+          "Target": "model=fleet;DBID=1"
         },
         {
-          "Source": "gearcode=OTB",
+          "Source": "gearcode=OTB;countrycode=XAB",
           "Target": "model=fleet;DBID=2"
         },
         {
-          "Source": "gearcode=PS",
+          "Source": "gearcode=PS;countrycode=XAB",
           "Target": "model=fleet;DBID=3"
         },
         {
-          "Source": "gearcode=LNB",
+          "Source": "gearcode=LNB;countrycode=XAB",
           "Target": "model=fleet;DBID=4"
         },
         {
-          "Source": "gearcode=TBS",
+          "Source": "gearcode=TBS;countrycode=XAB",
           "Target": "model=fleet;DBID=5"
         }
       ]

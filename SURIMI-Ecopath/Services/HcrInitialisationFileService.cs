@@ -301,12 +301,39 @@ public class HcrInitialisationFileService : IHcrInitialisationFileService
         return writer.ToString();
     }
 
-    private static string SerializeCsv<T>(IEnumerable<T> rows)
+    private static string SerializeCsv(IEnumerable<InitialHcrCsvRow> rows)
     {
         using var writer = new StringWriter(CultureInfo.InvariantCulture);
         using var csv = new CsvWriter(writer, CultureInfo.InvariantCulture);
-        csv.WriteRecords(rows);
+        csv.WriteRecords(rows.Select(row => new
+        {
+            row.SpeciesCode,
+            row.LengthClass,
+            row.Age,
+            row.LifeStage,
+            Biomass = FormatHcrNumber(row.Biomass),
+            Catch = FormatHcrNumber(row.Catch),
+            BiomassLimit = FormatHcrNumber(row.BiomassLimit),
+            BiomassBase = FormatHcrNumber(row.BiomassBase),
+            FMax = FormatHcrNumber(row.FMax)
+        }));
         csv.Flush();
         return writer.ToString();
+    }
+
+    private static string FormatHcrNumber(double value)
+    {
+        if (!double.IsFinite(value) || value < 0)
+            throw new ArgumentOutOfRangeException(nameof(value), value, "Expected a finite, non-negative number.");
+
+        int decimals = value switch
+        {
+            0 => 0,
+            < 1 => 5,
+            _ => Math.Max(0, 4 - (int)Math.Floor(Math.Log10(value)))
+        };
+
+        string format = decimals == 0 ? "0" : "0." + new string('#', decimals);
+        return value.ToString(format, CultureInfo.InvariantCulture);
     }
 }

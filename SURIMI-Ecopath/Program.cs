@@ -23,7 +23,7 @@ namespace Ecopath;
 public class Program
 {
     public static void Main(string[] args)
-    {
+        {
         // EwE writes Trace messages from its parallel Ecospace solver threads (e.g. for every IBM packet move).
         // The DefaultTraceListener forwards these to an attached debugger under a process-wide lock, which
         // serialises all simulations and slows them down dramatically. Our own logging goes through ILogger.
