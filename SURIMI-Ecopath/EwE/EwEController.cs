@@ -202,7 +202,7 @@ namespace Ecopath.EwE
                 ppt.BridgeCallback = BridgeCallback;
             }
 
-            _configuration = await _configurationService.CreateConfigurationAsync(scenarioName, cancellationToken);
+            _configuration = await _configurationService.CreateConfigurationAsync(scenarioName, surimiContract.Simulation.StartDateTime, surimiContract.Simulation.MaximumEndDateTime, cancellationToken);
 
             // The scenario directory is downloaded locally, including the model and any external datasets.
             if (!_core.LoadModel(_configuration.LocalModelFile))

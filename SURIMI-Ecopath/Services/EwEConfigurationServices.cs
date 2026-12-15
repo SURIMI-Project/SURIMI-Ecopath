@@ -64,7 +64,7 @@ namespace Ecopath.Services
         }
 
         /// <inheritdoc />
-        public async Task<IEwEConfiguration> CreateConfigurationAsync(string scenarioName, CancellationToken cancellationToken)
+        public async Task<IEwEConfiguration> CreateConfigurationAsync(string scenarioName, DateTime startDateTime, DateTime maximumEndDateTime, CancellationToken cancellationToken)
         {
             // Keep each scenario's inputs and outputs under its own blob-store key prefix.
             if (string.IsNullOrWhiteSpace(scenarioName) || scenarioName is "." or ".." ||
@@ -86,14 +86,14 @@ namespace Ecopath.Services
                 EcosimScenario = 1,
                 EcosimTimeSeries = 0,
                 EcospaceScenario = 1,
-                MaxRunYears = 25,
+                MaxRunYears = (maximumEndDateTime.Year - startDateTime.Year) + 1,
 //#if DEBUG
 //                // Just to speed up the process of testing :P
 //                SpinupYears = 1,
 //                StartYear = 2001,
 //#else
-                SpinupYears = 10,
-                StartYear = 2013, // The year that the simulation starts
+                SpinupYears = 10,   // TODO: RK Doesn't this have to come from the model?
+                StartYear = startDateTime.Year, // The year that the simulation starts
 //#endif
                 LocalModelFile = localModelFile
             };

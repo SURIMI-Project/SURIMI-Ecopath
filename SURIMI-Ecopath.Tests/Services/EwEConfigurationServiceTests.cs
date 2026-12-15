@@ -35,7 +35,7 @@ public class EwEConfigurationServiceTests
             NullLogger<EwEConfiguration>.Instance, Mock.Of<IVocabularyRegistry>(), store.Object, Mock.Of<ISurimiContractToEwEService>());
 
         // Act
-        var result = service.CreateConfigurationAsync("scenario", token);
+        var result = service.CreateConfigurationAsync("scenario", DateTime.Now, DateTime.Now.AddYears(1), token);
 
         // Assert
         if (modelExists)

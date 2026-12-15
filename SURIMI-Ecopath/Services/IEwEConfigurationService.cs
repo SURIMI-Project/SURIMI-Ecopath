@@ -8,7 +8,7 @@ namespace Ecopath.Services
 {
     public interface IEwEConfigurationService
     {
-        Task<IEwEConfiguration> CreateConfigurationAsync(string scenarioName, CancellationToken cancellationToken);
+        Task<IEwEConfiguration> CreateConfigurationAsync(string scenarioName, DateTime startDateTime, DateTime maximumEndDateTime, CancellationToken cancellationToken);
         Task<bool> LoadAsync(IEwECore core, IEwEConfiguration configuration, SurimiContract surimiContract, string scenarioName);
         IEnumerable<EwEMappingMatch> ResolveEwEFleet(string marketcode);
         IEnumerable<EwEMappingMatch> ResolveEwEGroup(IMultiLevelKey key);
