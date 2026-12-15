@@ -14,6 +14,7 @@ using Eii.ControlledVocabularies.Vocabularies.Gear;
 using Eii.ControlledVocabularies.Vocabularies.LifeStage;
 using Eii.ControlledVocabularies.Vocabularies.Species;
 using EwEUtils.Logging;
+using Microsoft.Extensions.Logging.Console;
 using SURIMI.Common.gRPC;
 using SURIMI.Common.gRPC.Services;
 using SURIMI.Common.Services;
@@ -31,20 +32,20 @@ public class Program
 
         var builder = WebApplication.CreateBuilder(args);
 
+        static void ConfigureConsole(SimpleConsoleFormatterOptions options)
+        {
+            options.IncludeScopes = false;
+            options.SingleLine = true;
+            options.TimestampFormat = "HH:mm:ss ";
+        }
+
+        builder.Logging.AddSimpleConsole(ConfigureConsole);
+
         // Initialize LoggerFactory of EwE sources that don't get the ILogger via Dependency injection
         LoggingContext.LoggerFactory = LoggerFactory.Create(logBuilder =>
         {
             logBuilder.AddConfiguration(builder.Configuration.GetSection("Logging"));   // so you can add a 'Logging' section to the appsettings.json to configure logging
-            logBuilder.AddConsole(options =>
-            {
-                options.FormatterName = "systemd";
-            });
-            logBuilder.AddSimpleConsole(options =>
-            {
-                options.IncludeScopes = false;
-                options.SingleLine = true;
-                options.TimestampFormat = "HH:mm:ss ";
-            });
+            logBuilder.AddSimpleConsole(ConfigureConsole);
             logBuilder.AddDebug();
         });
 
