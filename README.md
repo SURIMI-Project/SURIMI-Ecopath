@@ -63,6 +63,9 @@ Ecopath expects `<scenario>/<scenario>.eiixml` under the input root, for example
 ### Simulation shutdown
 Cancellation and finalization request a cooperative Ecospace stop, release its pause, and wait for the dedicated simulation thread and completion callbacks before disposing the core. EwE runs synchronously on that thread; it must not start an additional engine-owned worker. If shutdown exceeds the controller's timeout (10 seconds by default), the RPC fails and retains the simulation scope and core for a later cancellation retry. Scope disposal uses the same stop path and reports a timeout rather than disposing a still-running engine.
 
+### Console logging
+Host, application, and EwE console log entries use a single-line format prefixed with the local time (`HH:mm:ss`). Log levels remain configurable through the `Logging` configuration section.
+
 ### Process memory CSV
 Memory monitoring measures the SURIMI-Ecopath process as a whole, independent of any simulation, so you can relate its memory use to the simulations logged by `SimulationScopeManager` in the same period (it logs the number of active simulations whenever one is created or removed). `ProcessMemoryMonitor` is a hosted service: it opens one CSV when the host starts, samples the memory every second, and writes a final `ProcessStopped` row when the host is disposed, for example on Ctrl+C or SIGTERM. A forced kill cannot write that final row. Each run creates a unique `process-memory-<UTC timestamp>-<unique ID>.csv` in `Output\memory` beneath the application directory (for example, `SURIMI-Ecopath\bin\Debug\net10.0\Output\memory` when debugging). The full path is logged when the CSV starts and finishes. Files are local to the host/container; they are not uploaded to blob storage. Preserve or mount this output directory when running in a container.
 
