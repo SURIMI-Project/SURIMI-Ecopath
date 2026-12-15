@@ -323,7 +323,7 @@ public class EwEControllerShutdownTests
         // Arrange
         var configurationService = new Mock<IEwEConfigurationService>();
         var configuration = new TaskCompletionSource<IEwEConfiguration>(TaskCreationOptions.RunContinuationsAsynchronously);
-        configurationService.Setup(service => service.CreateConfigurationAsync("scenario", It.IsAny<CancellationToken>()))
+        configurationService.Setup(service => service.CreateConfigurationAsync("scenario", It.IsAny<DateTime>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
             .Returns(configuration.Task);
         m_core.SetupGet(core => core.PluginManager).Returns(Mock.Of<IPluginManager>());
         Mock.Get(m_core.Object.PluginManager).Setup(manager => manager.GetPlugins(It.IsAny<Type>()))
