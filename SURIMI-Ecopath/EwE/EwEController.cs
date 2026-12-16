@@ -1,6 +1,5 @@
 ﻿using System.Diagnostics;
 using System.Text;
-using System.Xml;
 using Ecopath.EwE.Prices;
 using Ecopath.EwE.Wrapper;
 using Ecopath.Services;
@@ -124,47 +123,6 @@ namespace Ecopath.EwE
         #region EwE helpers
 
         /// <summary>
-        /// Normalizes the source and cached file paths of a loaded ASCII dataset on Unix-like systems.
-        /// Other dataset types and Windows paths are left unchanged; the input configuration file is not modified.
-        /// </summary>
-        /// <param name="dataset">The loaded spatial dataset to normalize in memory.</param>
-        /// <param name="directorySeparator">The target platform's directory separator.</param>
-        /// <param name="configurationDirectory">The directory containing the dataset configuration.</param>
-        internal static void NormalizeSpatialDataSource(ISpatialDataSet dataset, char directorySeparator, string configurationDirectory)
-        {
-            var datasetType = dataset.GetType();
-            if (directorySeparator != '/' ||
-                datasetType.FullName != "Eii.Ecopath.SpatialAssetsEnginePlugin.SpatialData.cASCIIFilesDataSetPlugin")
-                return;
-
-            var document = new XmlDocument();
-            var configurationProperty = typeof(ISpatialDataSet).GetProperty("Configuration")
-                ?? throw new MissingMemberException(typeof(ISpatialDataSet).FullName, "Configuration");
-            var configuration = (XmlNode?)configurationProperty.GetValue(dataset, [document, configurationDirectory])
-                ?? throw new InvalidOperationException("The ASCII dataset has no configuration.");
-            var files = configuration.SelectNodes("Files/File")
-                ?? throw new InvalidOperationException("Could not read the ASCII dataset file configuration.");
-            var getFile = datasetType.GetMethod("get_File", [typeof(DateTime)])
-                ?? throw new MissingMethodException(datasetType.FullName, "get_File");
-            var setFile = datasetType.GetMethod("set_File", [typeof(DateTime), typeof(string)])
-                ?? throw new MissingMethodException(datasetType.FullName, "set_File");
-
-            // The plugin caches a separate absolute path for each date when loading the XML.
-            foreach (XmlNode file in files)
-            {
-                var dateText = file.Attributes?["Date"]?.Value
-                    ?? throw new InvalidOperationException("An ASCII dataset file has no date.");
-                var date = XmlConvert.ToDateTime(dateText, XmlDateTimeSerializationMode.RoundtripKind);
-                var path = (string?)getFile.Invoke(dataset, [date])
-                    ?? throw new InvalidOperationException($"No ASCII dataset file found for '{dateText}'.");
-                if (path.Contains('\\'))
-                    setFile.Invoke(dataset, [date, path.Replace('\\', '/')]);
-            }
-
-            dataset.Source = dataset.Source.Replace('\\', '/');
-        }
-
-        /// <summary>
         /// Enumerated type, defining the possible run states of the EwEController.
         /// </summary>
         public enum RunStates : uint
@@ -281,7 +239,6 @@ namespace Ecopath.EwE
                             throw new Exception("EwE - Could not resolve STDF dataset of type '" + sType + "'");
                         }
 
-                        NormalizeSpatialDataSource(dset, Path.DirectorySeparatorChar, Path.GetDirectoryName(externalDatasetsLocalFileName)!);
                         _logger.LogInformation("- {DatasetName} ({DatasetType})", sName, sType);
                     }
                 }
