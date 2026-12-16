@@ -1,4 +1,6 @@
-﻿using Ecopath.EwE.Prices;
+﻿using System.Diagnostics;
+using System.Text;
+using Ecopath.EwE.Prices;
 using Ecopath.EwE.Wrapper;
 using Ecopath.Services;
 using Eii.BlobStore;
@@ -12,8 +14,6 @@ using EwECore.Plugins;
 using EwECore.SpatialData;
 using EwEUtils.Utilities;
 using SURIMI.Datamodel;
-using System.Diagnostics;
-using System.Text;
 
 namespace Ecopath.EwE
 {
@@ -121,6 +121,21 @@ namespace Ecopath.EwE
         }
 
         #region EwE helpers
+
+        /// <summary>
+        /// Normalizes Windows-style separators in a loaded ASCII dataset source on Unix-like systems.
+        /// Other dataset types and Windows paths are left unchanged; the input configuration file is not modified.
+        /// </summary>
+        /// <param name="dataset">The loaded spatial dataset to normalize in memory.</param>
+        /// <param name="directorySeparator">The target platform's directory separator.</param>
+        internal static void NormalizeSpatialDataSource(ISpatialDataSet dataset, char directorySeparator)
+        {
+            if (directorySeparator == '/' &&
+                dataset.GetType().FullName == "Eii.Ecopath.SpatialAssetsEnginePlugin.SpatialData.cASCIIFilesDataSetPlugin")
+            {
+                dataset.Source = dataset.Source.Replace('\\', '/');
+            }
+        }
 
         /// <summary>
         /// Enumerated type, defining the possible run states of the EwEController.
@@ -239,6 +254,7 @@ namespace Ecopath.EwE
                             throw new Exception("EwE - Could not resolve STDF dataset of type '" + sType + "'");
                         }
 
+                        NormalizeSpatialDataSource(dset, Path.DirectorySeparatorChar);
                         _logger.LogInformation("- {DatasetName} ({DatasetType})", sName, sType);
                     }
                 }
