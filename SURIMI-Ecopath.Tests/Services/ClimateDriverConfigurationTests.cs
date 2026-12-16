@@ -35,7 +35,7 @@ public class ClimateDriverConfigurationTests
 
         // Act
         foreach (var dataset in datasets)
-            EwEController.NormalizeSpatialDataSource(dataset, '/');
+            EwEController.NormalizeSpatialDataSource(dataset, '/', scenarioDirectory);
 
         // Assert
         Assert.Equal(2, datasets.Length);
@@ -49,7 +49,8 @@ public class ClimateDriverConfigurationTests
             {
                 var date = DateTime.ParseExact(file.Attributes!["Date"]!.Value, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
                 var path = (string)pluginType.GetMethod("get_File")!.Invoke(datasets[i], [date])!;
-                Assert.Equal(Path.GetFullPath(Path.Combine(datasets[i].Source, file.InnerText)), path);
+                var expectedPath = Path.GetFullPath(Path.Combine(datasets[i].Source, file.InnerText));
+                Assert.Equal(expectedPath.Replace('\\', '/'), path);
                 Assert.True(File.Exists(path), $"Referenced climate raster does not exist: {path}");
             }
         }
@@ -62,7 +63,7 @@ public class ClimateDriverConfigurationTests
         var dataset = new Mock<ISpatialDataSet>(MockBehavior.Strict);
 
         // Act
-        EwEController.NormalizeSpatialDataSource(dataset.Object, '/');
+        EwEController.NormalizeSpatialDataSource(dataset.Object, '/', "unused");
 
         // Assert
         dataset.VerifyNoOtherCalls();
@@ -78,7 +79,7 @@ public class ClimateDriverConfigurationTests
         dataset.Source = @"C:\climate\rasters";
 
         // Act
-        EwEController.NormalizeSpatialDataSource(dataset, '\\');
+        EwEController.NormalizeSpatialDataSource(dataset, '\\', "unused");
 
         // Assert
         Assert.Equal(@"C:\climate\rasters", dataset.Source);

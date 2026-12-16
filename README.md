@@ -60,7 +60,7 @@ The BridgePlugin NuGet package places `Eii.Ecopath.BridgePlugin.dll` in `Plugins
 ### Shared scenario inputs
 Ecopath expects `<scenario>/<scenario>.eiixml` under the input root, for example `northwestern_med/northwestern_med.eiixml`. The S3 directory copy also downloads other scenario files; it does not apply the EwE filename convention.
 
-Climate driver XML can use Windows-style separators in ASCII dataset source paths: on Linux these are normalized in memory after loading. The referenced raster files must still exist under the scenario directory in the input store.
+Climate driver XML can use Windows-style separators in ASCII dataset source paths: on Linux the source and the plugin's cached raster paths are normalized in memory after loading. The referenced raster files must still exist under the scenario directory in the input store.
 
 ### Simulation shutdown
 Cancellation and finalization request a cooperative Ecospace stop, release its pause, and wait for the dedicated simulation thread and completion callbacks before disposing the core. EwE runs synchronously on that thread; it must not start an additional engine-owned worker. If shutdown exceeds the controller's timeout (10 seconds by default), the RPC fails and retains the simulation scope and core for a later cancellation retry. Scope disposal uses the same stop path and reports a timeout rather than disposing a still-running engine.
