@@ -12,6 +12,7 @@
   <ItemGroup>
     <Compile Remove="Controlled Vocabularies\IVocabularyFieldIndex.cs" />
     <Compile Remove="Controlled Vocabularies\VocabularyFieldIndex.cs" />
+    <InternalsVisibleTo Include="SURIMI-Ecopath.Tests" />
   </ItemGroup>
 
   <ItemGroup>
