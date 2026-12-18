@@ -389,8 +389,6 @@ public class EcologyService : Grpc.Surimi.EcologyService.EcologyServiceBase
         response.InitialHcrDataSummary.InitialHcrData.AddRange(initialHCRData.Select(entry => new InitialHCRData
         {
             Species = ToInitialSpecies(entry.Key),
-            InitialBiomass = entry.Value.Biomass,
-            InitialFishingMortality = entry.Value.FishingMortality,
             DefaultBiomassLimit = entry.Value.DefaultBiomassLimit,
             DefaultBiomassBase = entry.Value.DefaultBiomassBase,
             DefaultFMax = entry.Value.DefaultFMax

@@ -19,7 +19,7 @@ public class InitialStateFileServiceTests
     private readonly Mock<IBlobStore> m_blobStore = new(MockBehavior.Strict);
 
     [Fact]
-    public async Task GetInitialHCRData_ReturnsBiomassAndFishingMortalityByFullSpeciesKey()
+    public async Task GetInitialHCRData_ReturnsHcrDataByFullSpeciesKey()
     {
         // Arrange
         SetupFile("scenario", Header + "ANE,10,2,adult,100,0,10,40,0.3\nANE,,,juvenile,20,10,,,\n");
@@ -32,15 +32,11 @@ public class InitialStateFileServiceTests
         response.InitialHcrDataSummary.InitialHcrData.Should().HaveCount(2);
         var adult = response.InitialHcrDataSummary.InitialHcrData[0];
         adult.Species.Should().Be(new Species { SpeciesCode = "ANE", LengthClass = "10", Age = "2", LifeStage = "adult" });
-        adult.InitialBiomass.Should().Be(100);
-        adult.InitialFishingMortality.Should().Be(0);
         adult.DefaultBiomassLimit.Should().Be(10);
         adult.DefaultBiomassBase.Should().Be(40);
         adult.DefaultFMax.Should().Be(0.3);
         var juvenile = response.InitialHcrDataSummary.InitialHcrData[1];
         juvenile.Species.Should().Be(new Species { SpeciesCode = "ANE", LifeStage = "juvenile" });
-        juvenile.InitialBiomass.Should().Be(20);
-        juvenile.InitialFishingMortality.Should().Be(0.5);
         juvenile.DefaultBiomassLimit.Should().Be(0);
         juvenile.DefaultBiomassBase.Should().Be(0);
         juvenile.DefaultFMax.Should().Be(0);
