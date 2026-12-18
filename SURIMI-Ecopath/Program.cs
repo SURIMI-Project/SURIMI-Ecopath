@@ -23,7 +23,7 @@ namespace Ecopath;
 
 public class Program
 {
-    public static void Main(string[] args)
+    public static async Task Main(string[] args)
         {
         // EwE writes Trace messages from its parallel Ecospace solver threads (e.g. for every IBM packet move).
         // The DefaultTraceListener forwards these to an attached debugger under a process-wide lock, which
@@ -125,7 +125,7 @@ public class Program
         app.MapGet("/", () => "Communication with gRPC endpoints must be made through a gRPC client. To learn how to create a client, visit: https://go.microsoft.com/fwlink/?linkid=2086909");
 
         logger.LogInformation("Ecopath running.......................");
-        app.Run();
+        await app.RunAsync();
         logger.LogInformation("Ecopath shutting down.......................");
     }
 }
