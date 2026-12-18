@@ -15,14 +15,15 @@ namespace Ecopath.Tests.Services;
 
 public class InitialStateFileServiceTests
 {
-    private const string Header = "SpeciesCode,LengthClass,Age,LifeStage,Biomass,Catch,BiomassLimit,BiomassBase,FMax\n";
+    private const string Header = "SpeciesCode,LengthClass,Age,LifeStage,BiomassLimit,BiomassBase,FMax\n";
+    private const string LegacyHeader = "SpeciesCode,LengthClass,Age,LifeStage,Biomass,Catch,BiomassLimit,BiomassBase,FMax\n";
     private readonly Mock<IBlobStore> m_blobStore = new(MockBehavior.Strict);
 
     [Fact]
     public async Task GetInitialHCRData_ReturnsHcrDataByFullSpeciesKey()
     {
         // Arrange
-        SetupFile("scenario", Header + "ANE,10,2,adult,100,0,10,40,0.3\nANE,,,juvenile,20,10,,,\n");
+        SetupFile("scenario", Header + "ANE,10,2,adult,10,40,0.3\nANE,,,juvenile,,,\n");
         var service = CreateEcologyService(CreateReader());
 
         // Act
@@ -48,7 +49,7 @@ public class InitialStateFileServiceTests
     {
         // Arrange
         CultureInfo previousCulture = CultureInfo.CurrentCulture;
-        SetupFile("scenario", Header + "ANE,,,,123.5,61.75,1.5,2.5,0.25\n");
+        SetupFile("scenario", Header + "ANE,,,,1.5,2.5,0.25\n");
         var reader = CreateReader();
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("nl-NL");
         try
@@ -57,7 +58,7 @@ public class InitialStateFileServiceTests
             var values = await reader.ReadInitialHCRDataAsync("scenario", CancellationToken.None);
 
             // Assert
-            values.Values.Should().ContainSingle().Which.Should().Be(new IInitialStateFileService.InitialHcrData(123.5, 0.5, 1.5, 2.5, 0.25));
+            values.Values.Should().ContainSingle().Which.Should().Be(new IInitialStateFileService.InitialHcrData(1.5, 2.5, 0.25));
         }
         finally
         {
@@ -66,16 +67,46 @@ public class InitialStateFileServiceTests
     }
 
     [Theory]
-    [InlineData("0,0,,,")]
-    [InlineData("10,,,,")]
-    [InlineData("10,-1,,,")]
-    [InlineData("10,NaN,,,")]
-    [InlineData("10,invalid,,,")]
-    [InlineData("1E-300,1E300,,,")]
-    [InlineData("10,1,-1,0,0")]
-    [InlineData("10,1,0,NaN,0")]
-    [InlineData("10,1,0,0,invalid")]
-    public async Task ReadInitialHCRDataAsync_RejectsUndefinedOrInvalidData(string values)
+    [InlineData("0,0")]
+    [InlineData("-1,NaN")]
+    [InlineData("invalid,not-a-number")]
+    [InlineData(",")]
+    [InlineData("1E-300,1E300")]
+    public async Task ReadInitialHCRDataAsync_IgnoresLegacyBiomassAndCatch(string legacyValues)
+    {
+        // Arrange
+        SetupFile("scenario", LegacyHeader + "ANE,10,2,adult," + legacyValues + ",1.5,2.5,0.25\n");
+        var reader = CreateReader();
+
+        // Act
+        var values = await reader.ReadInitialHCRDataAsync("scenario", CancellationToken.None);
+
+        // Assert
+        values.Should().ContainSingle().Which.Should().BeEquivalentTo(
+            new KeyValuePair<IInitialStateFileService.SpeciesKey, IInitialStateFileService.InitialHcrData>(
+                new("ANE", "10", "2", "adult"), new(1.5, 2.5, 0.25)));
+        m_blobStore.VerifyAll();
+    }
+
+    [Fact]
+    public async Task ReadInitialHCRDataAsync_DefaultsMissingReferenceColumnsToZero()
+    {
+        // Arrange
+        SetupFile("scenario", "SpeciesCode,LengthClass,Age,LifeStage\nANE,,,adult\n");
+        var reader = CreateReader();
+
+        // Act
+        var values = await reader.ReadInitialHCRDataAsync("scenario", CancellationToken.None);
+
+        // Assert
+        values.Values.Should().ContainSingle().Which.Should().Be(new IInitialStateFileService.InitialHcrData(0, 0, 0));
+    }
+
+    [Theory]
+    [InlineData("-1,0,0")]
+    [InlineData("0,NaN,0")]
+    [InlineData("0,0,invalid")]
+    public async Task ReadInitialHCRDataAsync_RejectsInvalidReferenceLevels(string values)
     {
         // Arrange
         SetupFile("scenario", Header + "ANE,,,," + values + "\n");
@@ -92,10 +123,8 @@ public class InitialStateFileServiceTests
     [InlineData("")]
     [InlineData("SpeciesCode,Biomass\nANE,10\n")]
     [InlineData(Header)]
-    [InlineData(Header + "ANE,,,,10,1,,,\nANE,,,,20,2,,,\n")]
-    [InlineData(Header + "ANE,,,,-1,0,,,\n")]
-    [InlineData(Header + "ANE,,,,NaN,0,,,\n")]
-    [InlineData(Header + ",,,,1,0,,,\n")]
+    [InlineData(Header + "ANE,,,,1,2,0.1\nANE,,,,3,4,0.2\n")]
+    [InlineData(Header + ",,,,1,2,0.1\n")]
     public async Task ReadInitialHCRDataAsync_RejectsInvalidFiles(string content)
     {
         // Arrange
@@ -156,8 +185,6 @@ public class InitialStateFileServiceTests
         // Assert
         initialData.Should().HaveCount(90);
         var species = new IInitialStateFileService.SpeciesKey("ALB", "", "", "");
-        initialData[species].Biomass.Should().Be(247600);
-        initialData[species].FishingMortality.Should().Be(9888.8 / 247600);
         initialData[species].DefaultBiomassLimit.Should().Be(36812);
         initialData[species].DefaultBiomassBase.Should().Be(147248);
         initialData[species].DefaultFMax.Should().Be(0.05554);

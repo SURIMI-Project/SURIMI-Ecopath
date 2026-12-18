@@ -163,10 +163,10 @@ public class HcrInitialisationFileServiceTests
             // Assert
             uploadedFiles.Should().ContainKey("scenario/scenario_initial_hrc_data.csv");
             uploadedFiles["scenario/scenario_initial_hrc_data.csv"].Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Should().Equal(
-                "SpeciesCode,LengthClass,Age,LifeStage,Biomass,Catch,BiomassLimit,BiomassBase,FMax",
-                "SPC,,,,30,78,12.5,40,0.25",
-                "SPC,,,juvenile,5,0,0,0,0",
-                "SPC,,adult,,2,6,0,0,0");
+                "SpeciesCode,LengthClass,Age,LifeStage,BiomassLimit,BiomassBase,FMax",
+                "SPC,,,,12.5,40,0.25",
+                "SPC,,,juvenile,0,0,0",
+                "SPC,,adult,,0,0,0");
             uploadedFiles.Should().ContainKey("scenario/scenario_initial_quota.csv");
             uploadedFiles["scenario/scenario_initial_quota.csv"].Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Should().Equal(
                 "species_code,life_stage,TAC",
@@ -258,8 +258,8 @@ public class HcrInitialisationFileServiceTests
 
             // Assert
             uploadedFiles["scenario/scenario_initial_hrc_data.csv"].Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Should().Equal(
-                "SpeciesCode,LengthClass,Age,LifeStage,Biomass,Catch,BiomassLimit,BiomassBase,FMax",
-                $"SPC,,,,{expected},{expected},{expected},{expected},{expected}");
+                "SpeciesCode,LengthClass,Age,LifeStage,BiomassLimit,BiomassBase,FMax",
+                $"SPC,,,,{expected},{expected},{expected}");
             uploadedFiles["scenario/scenario_initial_quota.csv"].Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Should().Equal(
                 "species_code,life_stage,TAC",
                 $"SPC,,{value.ToString(CultureInfo.InvariantCulture)}");
@@ -268,6 +268,47 @@ public class HcrInitialisationFileServiceTests
         finally
         {
             CultureInfo.CurrentCulture = previousCulture;
+            Environment.SetEnvironmentVariable(environmentVariable, previousValue);
+        }
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public async Task WriteInitialFilesAsync_RejectsInvalidCatchBeforeUploading(double caught)
+    {
+        // Arrange
+        const string environmentVariable = "CREATE_HCR_INITIALISE_FILES";
+        string? previousValue = Environment.GetEnvironmentVariable(environmentVariable);
+        Environment.SetEnvironmentVariable(environmentVariable, "true");
+        try
+        {
+            var blobStore = new Mock<IBlobStore>(MockBehavior.Strict);
+            var service = new HcrInitialisationFileService(blobStore.Object, Mock.Of<ILogger<HcrInitialisationFileService>>());
+            service.BeginInitialization();
+            var biomass = new Biomass { MeasurementUnit = "kg" };
+            biomass.BiomassGrids.Add(new BiomassGrid { Species = new Species { SpeciesCode = "SPC" } });
+            var catchSummary = new CatchDispositionSummary();
+            var catchGrid = new DispositionGrid
+            {
+                Species = new Species { SpeciesCode = "SPC" },
+                FleetSegment = new FleetSegment { GearCode = "GEAR", CountryCode = "USA" }
+            };
+            catchGrid.DispositionCells.Add(new DispositionCell { GrossCatchBiomass = caught });
+            catchSummary.DispositionGrids.Add(catchGrid);
+            for (int timestep = 0; timestep < 12; timestep++)
+                service.CaptureCatchTimestep(catchSummary);
+
+            // Act
+            var act = () => service.WriteInitialFilesAsync(biomass, [], "scenario", CancellationToken.None);
+
+            // Assert
+            await act.Should().ThrowAsync<InvalidDataException>().WithMessage("Invalid total catch for species*");
+            blobStore.VerifyNoOtherCalls();
+        }
+        finally
+        {
             Environment.SetEnvironmentVariable(environmentVariable, previousValue);
         }
     }

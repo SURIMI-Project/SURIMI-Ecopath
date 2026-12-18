@@ -18,7 +18,7 @@ public class HcrInitialisationFileService : IHcrInitialisationFileService
     private readonly Queue<Dictionary<SpeciesKey, double>> _catchHistory = new();
 
     private readonly record struct SpeciesKey(string SpeciesCode, string LengthClass, string Age, string LifeStage);
-    private sealed record InitialHcrCsvRow(string SpeciesCode, string LengthClass, string Age, string LifeStage, double Biomass, double Catch, double BiomassLimit, double BiomassBase, double FMax);
+    private sealed record InitialHcrCsvRow(string SpeciesCode, string LengthClass, string Age, string LifeStage, double Catch, double BiomassLimit, double BiomassBase, double FMax);
     private sealed record InitialQuotaCsvRow(string SpeciesCode, string LifeStage, double Tac);
 
     public HcrInitialisationFileService(IBlobStore blobStore, ILogger<HcrInitialisationFileService> logger)
@@ -118,7 +118,7 @@ public class HcrInitialisationFileService : IHcrInitialisationFileService
 
     /// <inheritdoc />
     public async Task WriteInitialFilesAsync(Biomass biomass, IReadOnlyCollection<DefaultHarvestControlRules> defaultHarvestControlRules, string scenarioName, CancellationToken cancellationToken)
-    {
+     {
         if (!Enabled)
             throw new InvalidOperationException("HCR initialization files are not enabled.");
         if (_catchHistory.Count < CatchHistoryLength)
@@ -126,13 +126,7 @@ public class HcrInitialisationFileService : IHcrInitialisationFileService
         if (biomass.BiomassGrids == null)
             throw new InvalidOperationException("Initial biomass snapshot is not available.");
 
-        var biomassBySpecies = new Dictionary<SpeciesKey, double>();
-        foreach (var grid in biomass.BiomassGrids)
-        {
-            SpeciesKey species = ToSpeciesKey(grid.Species);
-            biomassBySpecies.TryGetValue(species, out double currentBiomass);
-            biomassBySpecies[species] = currentBiomass + (grid.BiomassCells?.Sum(cell => cell.Biomass) ?? 0);
-        }
+        var speciesInBiomass = biomass.BiomassGrids.Select(grid => ToSpeciesKey(grid.Species)).ToHashSet();
 
         var catchBySpecies = new Dictionary<SpeciesKey, double>();
         foreach (var timestepCatch in _catchHistory)
@@ -148,7 +142,7 @@ public class HcrInitialisationFileService : IHcrInitialisationFileService
         foreach (var levels in defaultHarvestControlRules)
             levelsBySpecies[new SpeciesKey(levels.SpeciesCode, levels.LengthClass, levels.Age, levels.LifeStage)] = levels;
 
-        var orderedSpecies = biomassBySpecies.Keys
+        var orderedSpecies = speciesInBiomass
             .OrderBy(species => species.SpeciesCode, StringComparer.Ordinal)
             .ThenBy(species => species.LengthClass, StringComparer.Ordinal)
             .ThenBy(species => species.Age, StringComparer.Ordinal)
@@ -158,13 +152,15 @@ public class HcrInitialisationFileService : IHcrInitialisationFileService
             .Select(species =>
             {
                 levelsBySpecies.TryGetValue(species, out var levels);
+                double caught = catchBySpecies.GetValueOrDefault(species);
+                if (!double.IsFinite(caught) || caught < 0)
+                    throw new InvalidDataException($"Invalid total catch for species '{species}'.");
                 return new InitialHcrCsvRow(
                     species.SpeciesCode,
                     species.LengthClass,
                     species.Age,
                     species.LifeStage,
-                    biomassBySpecies[species],
-                    catchBySpecies.GetValueOrDefault(species),
+                    caught,
                     levels?.BiomassLimit ?? 0,
                     levels?.BiomassBase ?? 0,
                     levels?.FMax ?? 0);
@@ -311,8 +307,6 @@ public class HcrInitialisationFileService : IHcrInitialisationFileService
             row.LengthClass,
             row.Age,
             row.LifeStage,
-            Biomass = FormatHcrNumber(row.Biomass),
-            Catch = FormatHcrNumber(row.Catch),
             BiomassLimit = FormatHcrNumber(row.BiomassLimit),
             BiomassBase = FormatHcrNumber(row.BiomassBase),
             FMax = FormatHcrNumber(row.FMax)
